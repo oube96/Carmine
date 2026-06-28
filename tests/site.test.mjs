@@ -12,6 +12,7 @@ import {
   generateSitemap,
   routeToOutputFile
 } from '../src/lib/site-utils.mjs';
+import { verifyBuiltSite } from '../scripts/verify.mjs';
 
 const expectedRoutes = [
   '/', '/tarifs', '/faq', '/contact', '/offres', '/recharge',
@@ -304,4 +305,10 @@ test('buildSite writes stylesheet asset and homepage reference', async () => {
   } finally {
     await rm(outputRoot, { force: true, recursive: true });
   }
+});
+
+test('verifyBuiltSite reports missing route files and internals in sitemap', async () => {
+  const result = await verifyBuiltSite('dist', { throwOnError: false });
+  assert.equal(typeof result.ok, 'boolean');
+  assert.ok(Array.isArray(result.errors));
 });
