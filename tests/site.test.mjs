@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
 import {
@@ -18,6 +19,10 @@ const expectedRoutes = [
   '/vavoter', '/27-restaurants-manger-repas-casablanca',
   '/calendrier-des-festivals-2019-au-maroc'
 ];
+
+const archiveContent = JSON.parse(
+  readFileSync(new URL('../src/data/archive-content.json', import.meta.url), 'utf8')
+);
 
 test('archive source inventory contains every approved public route once', () => {
   assert.deepEqual(
@@ -51,6 +56,18 @@ test('archive asset inventory includes local homepage and brand assets', () => {
   for (const asset of archiveAssets) {
     assert.match(asset.url, /^https:\/\/web\.archive\.org\/web\//);
     assert.match(asset.outputPath, /^assets\//);
+  }
+});
+
+test('generated archive content covers routes and excludes Wayback interstitials', () => {
+  const interstitialPattern = /One moment, please|request is being verified/i;
+
+  assert.deepEqual(Object.keys(archiveContent), expectedRoutes);
+  for (const route of expectedRoutes) {
+    const content = archiveContent[route];
+    assert.ok(content, `${route} has generated content`);
+    assert.doesNotMatch(`${content.title} ${content.text}`, interstitialPattern, `${route} is real content`);
+    assert.ok(content.text.length > 51, `${route} has nontrivial text`);
   }
 });
 

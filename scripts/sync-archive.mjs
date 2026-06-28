@@ -8,6 +8,8 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(scriptDir, '..');
 const publicDir = path.join(projectRoot, 'public');
 const archiveContentPath = path.join(projectRoot, 'src', 'data', 'archive-content.json');
+const interstitialPattern = /One moment, please|request is being verified/i;
+const minimumTextLength = 51;
 
 async function fetchOk(url) {
   const response = await fetch(url, {
@@ -21,6 +23,15 @@ async function fetchOk(url) {
   return response;
 }
 
+function validateArchiveContent(source, content) {
+  if (interstitialPattern.test(`${content.title} ${content.text}`)) {
+    throw new Error('snapshot is a Wayback verification interstitial');
+  }
+  if (content.text.length <= minimumTextLength) {
+    throw new Error(`snapshot has only ${content.text.length} chars of extracted text`);
+  }
+}
+
 async function syncContent() {
   const contentByPath = {};
   const failures = [];
@@ -29,7 +40,9 @@ async function syncContent() {
     const url = waybackIdUrl(source);
     try {
       const html = await (await fetchOk(url)).text();
-      contentByPath[source.path] = extractArchiveContent(html);
+      const content = extractArchiveContent(html);
+      validateArchiveContent(source, content);
+      contentByPath[source.path] = content;
       console.log(`cached ${source.path}`);
     } catch (error) {
       failures.push(`${source.path} from ${url}: ${error.message}`);
