@@ -127,3 +127,12 @@ test('stripTags decodes common WordPress and French HTML entities', () => {
     "\" l'oeuvre ... ... ... \""
   );
 });
+
+test('extractArchiveContent decodes entity-encoded image source URLs', () => {
+  const content = extractArchiveContent(`
+    <main>
+      <img src="https://example.test/map?x=1&amp;y=2" alt="Map">
+    </main>`);
+
+  assert.equal(content.images[0].src, 'https://example.test/map?x=1&y=2');
+});

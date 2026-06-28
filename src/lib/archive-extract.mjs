@@ -103,7 +103,7 @@ export function extractImages(html) {
     .map((match) => {
       const tag = match[0];
       const alt = tag.match(/alt=["']([^"']*)["']/i)?.[1] || '';
-      return { src: match[1], alt: stripTags(alt) };
+      return { src: decodeEntities(match[1]), alt: stripTags(alt) };
     })
     .filter((image) => image.src && !image.src.startsWith('data:'));
 }
