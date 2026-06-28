@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
 import { renderPage, renderSiteToMemory } from '../src/lib/render.mjs';
@@ -221,4 +222,28 @@ test('renderPage escapes archive-derived document content', () => {
   assert.match(html, /Body &lt;script&gt;alert\(&quot;body&quot;\)&lt;\/script&gt; &amp; &quot;Title&quot;/);
   assert.match(html, /Heading &lt;script&gt;alert\(&quot;heading&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;/);
   assert.match(html, /Paragraph &lt;script&gt;alert\(&quot;paragraph&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;/);
+});
+
+test('site stylesheet contains old Carmine palette and full hero rules', async () => {
+  const css = await readFile(new URL('../src/styles/site.css', import.meta.url), 'utf8');
+  assert.match(css, /#bd293a/i);
+  assert.match(css, /#fa8322/i);
+  assert.match(css, /#03809e/i);
+  assert.match(css, /\.hero--full/);
+  assert.match(css, /min-height:\s*100dvh/);
+});
+
+test('payment and registration pages render local-only form panels', () => {
+  const paths = ['/recharge', '/paiement-cashplus', '/paiement-php', '/inscription', '/entreprise'];
+  for (const path of paths) {
+    const source = archiveSources.find((item) => item.path === path);
+    const html = renderPage(source, {
+      title: source.title,
+      headings: ['Carmine'],
+      paragraphs: [source.description],
+      images: []
+    });
+    assert.match(html, /data-local-form/);
+    assert.doesNotMatch(html, /<form[^>]+action=/i);
+  }
 });

@@ -32,3 +32,10 @@ export function contentSections(content) {
   if (!headingHtml && !paragraphs) return '';
   return `<section class="content-band"><div class="container"><ul class="heading-list">${headingHtml}</ul><div class="copy">${paragraphs}</div></div></section>`;
 }
+
+const localFormPaths = new Set(['/recharge', '/paiement-cashplus', '/paiement-php', '/inscription', '/entreprise']);
+
+export function localActionPanel(source) {
+  if (!localFormPaths.has(source.path)) return '';
+  return `<section class="local-form" data-local-form><div class="container"><h2>Operation locale</h2><p>Cette reconstruction locale preserve le formulaire visuel Carmine sans envoyer de paiement, d'inscription ou de donnees personnelles.</p><div class="form-grid"><label>Nom complet<input type="text" aria-label="Nom complet"></label><label>Email<input type="email" aria-label="Email"></label><label>Telephone<input type="tel" aria-label="Telephone"></label></div><button class="button button--primary" type="button">Simulation locale</button></div></section>`;
+}

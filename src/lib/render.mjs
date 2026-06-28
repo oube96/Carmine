@@ -42,6 +42,11 @@ export async function buildSite(outDir = 'dist') {
     await writeFile(outputFile, html, 'utf8');
   }
   await cp(join(projectRoot, 'public/assets'), join(outputRoot, 'assets'), { recursive: true });
+  await writeFile(
+    join(outputRoot, 'assets/site.css'),
+    await readFile(join(projectRoot, 'src/styles/site.css'), 'utf8'),
+    'utf8'
+  );
 
   return files;
 }
