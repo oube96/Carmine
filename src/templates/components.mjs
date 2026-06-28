@@ -1,0 +1,33 @@
+import { escapeHtml } from '../lib/site-utils.mjs';
+
+export const heroImage = '/assets/hero-home.jpeg';
+
+export function nav() {
+  const links = [
+    ['/', 'Accueil'],
+    ['/tarifs', 'Tarifs'],
+    ['/offres', 'Offres'],
+    ['/recharge', 'Recharge'],
+    ['/faq', 'FAQ'],
+    ['/contact', 'Contact']
+  ];
+  return `<nav class="site-nav">${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav>`;
+}
+
+export function header() {
+  return `<header class="site-header"><a class="brand" href="/">Carmine</a>${nav()}</header>`;
+}
+
+export function footer() {
+  return `<footer class="site-footer"><p>Carmine - Auto-partage au Maroc</p><p><a href="/contact">Contact</a> <a href="/condition_generales.html">Conditions generales</a></p></footer>`;
+}
+
+export function fullHero() {
+  return `<section class="hero hero--full" style="--hero-image:url('${heroImage}')"><div class="hero__content"><p class="eyebrow">Auto-partage au Maroc</p><h1>Voitures en libre-service a l'heure ou a la journee</h1><p>A partir de 30dh/heure, carburant et assurance inclus.</p><div class="hero__actions"><a class="button button--primary" href="/inscription">S'inscrire</a><a class="button button--ghost" href="/tarifs">Voir les tarifs</a></div></div></section>`;
+}
+
+export function contentSections(content) {
+  const headingHtml = (content.headings || []).slice(0, 10).map((heading) => `<li>${escapeHtml(heading)}</li>`).join('');
+  const paragraphs = (content.paragraphs || []).slice(0, 8).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
+  return `<section class="content-band"><div class="container"><ul class="heading-list">${headingHtml}</ul><div class="copy">${paragraphs}</div></div></section>`;
+}

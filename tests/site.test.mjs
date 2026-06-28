@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
+import { renderPage, renderSiteToMemory } from '../src/lib/render.mjs';
 import {
   canonicalUrl,
   generateRobots,
@@ -152,4 +153,34 @@ test('extractArchiveContent decodes entity-encoded image source URLs', () => {
     </main>`);
 
   assert.equal(content.images[0].src, 'https://example.test/map?x=1&y=2');
+});
+
+test('renderPage creates homepage with full archived hero image', () => {
+  const source = archiveSources.find((item) => item.path === '/');
+  const html = renderPage(source, {
+    title: source.title,
+    headings: ['Carmine'],
+    paragraphs: ['Voitures accessibles en libre service.'],
+    images: []
+  });
+  assert.match(html, /class="hero hero--full"/);
+  assert.match(html, /\/assets\/hero-home\.jpeg/);
+  assert.match(html, /Voitures en libre-service/);
+});
+
+test('renderSiteToMemory creates every page plus sitemap and robots', () => {
+  const files = renderSiteToMemory(archiveSources, Object.fromEntries(
+    archiveSources.map((source) => [source.path, {
+      title: source.title,
+      headings: ['Carmine'],
+      paragraphs: [source.description],
+      images: []
+    }])
+  ));
+  assert.ok(files.get('index.html'));
+  assert.ok(files.get('tarifs/index.html'));
+  assert.ok(files.get('condition_generales.html'));
+  assert.ok(files.get('sitemap.xml'));
+  assert.ok(files.get('robots.txt'));
+  assert.equal([...files.keys()].filter((file) => file.endsWith('index.html') || file.endsWith('.html')).length, archiveSources.length);
 });
