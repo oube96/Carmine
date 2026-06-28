@@ -27,7 +27,7 @@ export function modernLayout(source, content) {
   const hero = source.hero
     ? fullHero()
     : `<section class="page-hero"><div class="container"><p class="eyebrow">Carmine</p><h1>${escapeHtml(content.title || source.title)}</h1><p>${escapeHtml(source.description || '')}</p></div></section>`;
-  return documentShell(source, `${header()}<main>${hero}${contentSections(content)}${localActionPanel(source)}</main>${footer()}`);
+  return documentShell(source, `${header({ overlay: Boolean(source.hero) })}<main>${hero}${contentSections(content)}${localActionPanel(source)}</main>${footer()}`);
 }
 
 export function legacyLayout(source, content) {

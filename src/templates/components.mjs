@@ -14,8 +14,9 @@ export function nav() {
   return `<nav class="site-nav">${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav>`;
 }
 
-export function header() {
-  return `<header class="site-header"><a class="brand" href="/">Carmine</a>${nav()}</header>`;
+export function header({ overlay = false } = {}) {
+  const className = overlay ? 'site-header site-header--overlay' : 'site-header site-header--solid';
+  return `<header class="${className}"><a class="brand" href="/">Carmine</a>${nav()}</header>`;
 }
 
 export function footer() {

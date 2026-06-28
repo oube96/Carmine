@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
-import { renderPage, renderSiteToMemory } from '../src/lib/render.mjs';
+import { buildSite, renderPage, renderSiteToMemory } from '../src/lib/render.mjs';
 import {
   canonicalUrl,
   generateRobots,
@@ -169,6 +170,29 @@ test('renderPage creates homepage with full archived hero image', () => {
   assert.match(html, /Voitures en libre-service/);
 });
 
+test('renderPage marks hero and non-hero headers for contrast-safe styling', () => {
+  const homepage = archiveSources.find((item) => item.path === '/');
+  const legalPage = archiveSources.find((item) => item.path === '/condition_generales.html');
+
+  const homepageHtml = renderPage(homepage, {
+    title: homepage.title,
+    headings: ['Carmine'],
+    paragraphs: [homepage.description],
+    images: []
+  });
+  const legalHtml = renderPage(legalPage, {
+    title: legalPage.title,
+    headings: ['Conditions'],
+    paragraphs: [legalPage.description],
+    images: []
+  });
+
+  assert.match(homepageHtml, /<header class="site-header site-header--overlay">/);
+  assert.doesNotMatch(homepageHtml, /site-header--solid/);
+  assert.match(legalHtml, /<header class="site-header site-header--solid">/);
+  assert.doesNotMatch(legalHtml, /site-header--overlay/);
+});
+
 test('renderSiteToMemory creates every page plus sitemap and robots', () => {
   const files = renderSiteToMemory(archiveSources, Object.fromEntries(
     archiveSources.map((source) => [source.path, {
@@ -231,6 +255,8 @@ test('site stylesheet contains old Carmine palette and full hero rules', async (
   assert.match(css, /#03809e/i);
   assert.match(css, /\.hero--full/);
   assert.match(css, /min-height:\s*100dvh/);
+  assert.match(css, /\.site-header--overlay/);
+  assert.match(css, /\.site-header--solid/);
 });
 
 test('payment and registration pages render local-only form panels', () => {
@@ -244,6 +270,38 @@ test('payment and registration pages render local-only form panels', () => {
       images: []
     });
     assert.match(html, /data-local-form/);
-    assert.doesNotMatch(html, /<form[^>]+action=/i);
+    assert.doesNotMatch(html, /<form\b/i);
+    assert.doesNotMatch(html, /type="submit"/i);
+    assert.doesNotMatch(html, /\saction=/i);
+  }
+});
+
+test('non-target routes do not render local-only form panels', () => {
+  const paths = ['/', '/cars', '/go', '/condition_generales.html', '/contrat_d_abonnement.html'];
+  for (const path of paths) {
+    const source = archiveSources.find((item) => item.path === path);
+    const html = renderPage(source, {
+      title: source.title,
+      headings: ['Carmine'],
+      paragraphs: [source.description],
+      images: []
+    });
+    assert.doesNotMatch(html, /data-local-form/);
+  }
+});
+
+test('buildSite writes stylesheet asset and homepage reference', async () => {
+  const projectOutDir = `.tmp-build-${Date.now()}`;
+  const outputRoot = join(process.cwd(), projectOutDir);
+
+  try {
+    await buildSite(projectOutDir);
+    const css = await stat(join(outputRoot, 'assets/site.css'));
+    const homepage = await readFile(join(outputRoot, 'index.html'), 'utf8');
+
+    assert.ok(css.isFile());
+    assert.match(homepage, /\/assets\/site\.css/);
+  } finally {
+    await rm(outputRoot, { force: true, recursive: true });
   }
 });
