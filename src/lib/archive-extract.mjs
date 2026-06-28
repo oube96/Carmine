@@ -4,16 +4,81 @@ export function waybackIdUrl(source) {
   return `https://web.archive.org/web/${source.timestamp}id_/${source.originalUrl}`;
 }
 
-export function decodeEntities(value) {
+const namedEntities = {
+  amp: '&',
+  apos: "'",
+  agrave: 'a',
+  aacute: 'a',
+  acirc: 'a',
+  auml: 'a',
+  ccedil: 'c',
+  copy: '(c)',
+  egrave: 'e',
+  eacute: 'e',
+  ecirc: 'e',
+  euml: 'e',
+  euro: 'EUR',
+  hellip: '...',
+  icirc: 'i',
+  iuml: 'i',
+  laquo: '"',
+  ldquo: '"',
+  lsquo: "'",
+  mdash: '-',
+  nbsp: ' ',
+  ndash: '-',
+  oelig: 'oe',
+  ocirc: 'o',
+  ouml: 'o',
+  quot: '"',
+  raquo: '"',
+  rdquo: '"',
+  reg: '(R)',
+  rsquo: "'",
+  shy: '',
+  ugrave: 'u',
+  uacute: 'u',
+  ucirc: 'u',
+  uuml: 'u'
+};
+
+function asciiFold(value) {
   return String(value)
-    .replace(/&ndash;|&#8211;/g, '-')
-    .replace(/&rsquo;|&#8217;/g, "'")
-    .replace(/&eacute;|&#233;/g, 'e')
-    .replace(/&agrave;|&#224;/g, 'a')
-    .replace(/&ccedil;|&#231;/g, 'c')
-    .replace(/&amp;/g, '&')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#039;|&#39;/g, "'");
+    .replace(/[\u2018\u2019\u201a\u201b]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u00ab\u00bb]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u0153/g, 'oe')
+    .replace(/\u0152/g, 'OE')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function decodeEntity(entity) {
+  const lowerEntity = entity.toLowerCase();
+  if (lowerEntity.startsWith('#x')) {
+    const codePoint = Number.parseInt(lowerEntity.slice(2), 16);
+    return Number.isFinite(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+      ? asciiFold(String.fromCodePoint(codePoint))
+      : `&${entity};`;
+  }
+  if (lowerEntity.startsWith('#')) {
+    const codePoint = Number.parseInt(lowerEntity.slice(1), 10);
+    return Number.isFinite(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+      ? asciiFold(String.fromCodePoint(codePoint))
+      : `&${entity};`;
+  }
+  return namedEntities[lowerEntity] ?? `&${entity};`;
+}
+
+export function decodeEntities(value) {
+  let decoded = String(value);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = decoded.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]+);/gi, (_, entity) => decodeEntity(entity));
+    if (next === decoded) break;
+    decoded = next;
+  }
+  return decoded;
 }
 
 export function stripTags(value) {

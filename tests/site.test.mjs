@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
-import { extractArchiveContent, waybackIdUrl } from '../src/lib/archive-extract.mjs';
+import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
 import {
   canonicalUrl,
   generateRobots,
@@ -119,4 +119,11 @@ test('extractArchiveContent extracts title, headings, text, and image sources', 
   assert.equal(content.images[0].src, 'https://carmine.ma/wp-content/uploads/logo-carmine.png');
   assert.equal(content.images[0].alt, 'Logo Carmine');
   assert.doesNotMatch(content.text, /bad|Menu ignored|Footer ignored/);
+});
+
+test('stripTags decodes common WordPress and French HTML entities', () => {
+  assert.equal(
+    stripTags('<p>&laquo; l&rsquo;&oelig;uvre &#8230; &#x2026; &amp;#8230; &raquo;</p>'),
+    "\" l'oeuvre ... ... ... \""
+  );
 });
