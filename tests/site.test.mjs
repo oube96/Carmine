@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
+import { extractArchiveContent, waybackIdUrl } from '../src/lib/archive-extract.mjs';
 import {
   canonicalUrl,
   generateRobots,
@@ -89,4 +90,33 @@ test('generateRobots allows the public site and references sitemap', () => {
     generateRobots(),
     'User-agent: *\nAllow: /\n\nSitemap: https://carmine.ma/sitemap.xml\n'
   );
+});
+
+test('waybackIdUrl builds a raw Wayback snapshot URL', () => {
+  assert.equal(
+    waybackIdUrl({ timestamp: '20230322094259', originalUrl: 'https://carmine.ma/' }),
+    'https://web.archive.org/web/20230322094259id_/https://carmine.ma/'
+  );
+});
+
+test('extractArchiveContent extracts title, headings, text, and image sources', () => {
+  const html = `
+    <html><head><title>Tarifs &ndash; Carmine</title><script>bad()</script></head>
+    <body>
+      <header>Menu ignored</header>
+      <main>
+        <h1>Nos Tarifs</h1>
+        <h2>LIBERTE</h2>
+        <p>Uniquement a Rabat</p>
+        <img src="https://carmine.ma/wp-content/uploads/logo-carmine.png" alt="Logo Carmine">
+      </main>
+      <footer>Footer ignored</footer>
+    </body></html>`;
+  const content = extractArchiveContent(html);
+  assert.equal(content.title, 'Tarifs - Carmine');
+  assert.deepEqual(content.headings, ['Nos Tarifs', 'LIBERTE']);
+  assert.match(content.text, /Uniquement a Rabat/);
+  assert.equal(content.images[0].src, 'https://carmine.ma/wp-content/uploads/logo-carmine.png');
+  assert.equal(content.images[0].alt, 'Logo Carmine');
+  assert.doesNotMatch(content.text, /bad|Menu ignored|Footer ignored/);
 });
