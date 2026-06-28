@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { archiveSources } from '../src/data/archive-sources.mjs';
-import { routeToOutputFile } from '../src/lib/site-utils.mjs';
+import { canonicalUrl, routeToOutputFile } from '../src/lib/site-utils.mjs';
 
 async function exists(path) {
   try {
@@ -13,7 +13,17 @@ async function exists(path) {
   }
 }
 
+function decodeXmlEntities(value) {
+  return value
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&apos;', "'");
+}
+
 export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError: true }) {
+  const { throwOnError = true } = options ?? {};
   const errors = [];
 
   for (const source of archiveSources) {
@@ -24,9 +34,13 @@ export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError:
   const sitemap = await readFile(join(outDir, 'sitemap.xml'), 'utf8').catch(() => '');
   const robots = await readFile(join(outDir, 'robots.txt'), 'utf8').catch(() => '');
 
+  const sitemapLocations = new Set(
+    [...sitemap.matchAll(/<loc>(.*?)<\/loc>/gs)].map((match) => decodeXmlEntities(match[1]))
+  );
   for (const source of archiveSources) {
-    const loc = source.path === '/' ? 'https://carmine.ma/' : `https://carmine.ma${source.path}`;
-    if (!sitemap.includes(`<loc>${loc}</loc>`)) errors.push(`Missing sitemap route: ${source.path}`);
+    if (!sitemapLocations.has(canonicalUrl(source.path))) {
+      errors.push(`Missing sitemap route: ${source.path}`);
+    }
   }
 
   if (/wp-login|xmlrpc|wp-json|feed/i.test(sitemap)) errors.push('Sitemap contains internal endpoint');
@@ -45,7 +59,7 @@ export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError:
   if (!(await exists(join(outDir, 'assets', 'site.css')))) errors.push('Missing stylesheet asset');
 
   const result = { ok: errors.length === 0, errors };
-  if (!result.ok && options.throwOnError) throw new Error(errors.join('\n'));
+  if (!result.ok && throwOnError) throw new Error(errors.join('\n'));
   return result;
 }
 

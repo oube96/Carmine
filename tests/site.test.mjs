@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { readFile, rm, stat } from 'node:fs/promises';
+import { readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
@@ -307,8 +307,34 @@ test('buildSite writes stylesheet asset and homepage reference', async () => {
   }
 });
 
-test('verifyBuiltSite reports missing route files and internals in sitemap', async () => {
-  const result = await verifyBuiltSite('dist', { throwOnError: false });
-  assert.equal(typeof result.ok, 'boolean');
-  assert.ok(Array.isArray(result.errors));
+test('verifyBuiltSite reports specific fixture failures', async () => {
+  const projectOutDir = `.tmp-verify-${Date.now()}`;
+  const outputRoot = join(process.cwd(), projectOutDir);
+
+  try {
+    await buildSite(projectOutDir);
+    await unlink(join(outputRoot, routeToOutputFile('/tarifs')));
+
+    const sitemapFile = join(outputRoot, 'sitemap.xml');
+    const sitemap = await readFile(sitemapFile, 'utf8');
+    await writeFile(
+      sitemapFile,
+      sitemap.replace('</urlset>', '  <url>\n    <loc>https://carmine.ma/wp-json</loc>\n  </url>\n</urlset>')
+    );
+
+    const result = await verifyBuiltSite(projectOutDir, { throwOnError: false });
+
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some((error) => error.includes('Missing route file: /tarifs')));
+    assert.ok(result.errors.includes('Sitemap contains internal endpoint'));
+  } finally {
+    await rm(outputRoot, { force: true, recursive: true });
+  }
+});
+
+test('verifyBuiltSite throws by default when passed empty options', async () => {
+  await assert.rejects(
+    () => verifyBuiltSite(`.tmp-missing-verify-${Date.now()}`, {}),
+    /Missing route file|Robots|Homepage|sitemap/i
+  );
 });
