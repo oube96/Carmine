@@ -56,13 +56,17 @@ test('archive asset inventory includes local homepage and brand assets', () => {
 test('routeToOutputFile maps clean routes and html routes to static files', () => {
   assert.equal(routeToOutputFile('/'), 'index.html');
   assert.equal(routeToOutputFile('/tarifs'), 'tarifs/index.html');
+  assert.equal(routeToOutputFile('tarifs'), 'tarifs/index.html');
   assert.equal(routeToOutputFile('/condition_generales.html'), 'condition_generales.html');
+  assert.equal(routeToOutputFile('condition_generales.html'), 'condition_generales.html');
 });
 
 test('canonicalUrl produces production Carmine URLs', () => {
   assert.equal(canonicalUrl('/'), 'https://carmine.ma/');
   assert.equal(canonicalUrl('/tarifs'), 'https://carmine.ma/tarifs');
+  assert.equal(canonicalUrl('tarifs'), 'https://carmine.ma/tarifs');
   assert.equal(canonicalUrl('/condition_generales.html'), 'https://carmine.ma/condition_generales.html');
+  assert.equal(canonicalUrl('condition_generales.html'), 'https://carmine.ma/condition_generales.html');
 });
 
 test('generateSitemap includes all public routes and excludes internals', () => {
@@ -72,6 +76,12 @@ test('generateSitemap includes all public routes and excludes internals', () => 
   assert.match(xml, /<loc>https:\/\/carmine\.ma\/calendrier-des-festivals-2019-au-maroc<\/loc>/);
   assert.doesNotMatch(xml, /wp-login|xmlrpc|wp-json|feed/i);
   assert.equal((xml.match(/<url>/g) || []).length, archiveSources.length);
+});
+
+test('generateSitemap escapes XML-sensitive URL characters', () => {
+  const xml = generateSitemap([{ path: '/foo?x=1&y=2' }]);
+  assert.match(xml, /<loc>https:\/\/carmine\.ma\/foo\?x=1&amp;y=2<\/loc>/);
+  assert.doesNotMatch(xml, /x=1&y=2/);
 });
 
 test('generateRobots allows the public site and references sitemap', () => {
