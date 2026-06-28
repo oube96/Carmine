@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
+import {
+  canonicalUrl,
+  generateRobots,
+  generateSitemap,
+  routeToOutputFile
+} from '../src/lib/site-utils.mjs';
 
 const expectedRoutes = [
   '/', '/tarifs', '/faq', '/contact', '/offres', '/recharge',
@@ -45,4 +51,32 @@ test('archive asset inventory includes local homepage and brand assets', () => {
     assert.match(asset.url, /^https:\/\/web\.archive\.org\/web\//);
     assert.match(asset.outputPath, /^assets\//);
   }
+});
+
+test('routeToOutputFile maps clean routes and html routes to static files', () => {
+  assert.equal(routeToOutputFile('/'), 'index.html');
+  assert.equal(routeToOutputFile('/tarifs'), 'tarifs/index.html');
+  assert.equal(routeToOutputFile('/condition_generales.html'), 'condition_generales.html');
+});
+
+test('canonicalUrl produces production Carmine URLs', () => {
+  assert.equal(canonicalUrl('/'), 'https://carmine.ma/');
+  assert.equal(canonicalUrl('/tarifs'), 'https://carmine.ma/tarifs');
+  assert.equal(canonicalUrl('/condition_generales.html'), 'https://carmine.ma/condition_generales.html');
+});
+
+test('generateSitemap includes all public routes and excludes internals', () => {
+  const xml = generateSitemap(archiveSources);
+  assert.match(xml, /<loc>https:\/\/carmine\.ma\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/carmine\.ma\/tarifs<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/carmine\.ma\/calendrier-des-festivals-2019-au-maroc<\/loc>/);
+  assert.doesNotMatch(xml, /wp-login|xmlrpc|wp-json|feed/i);
+  assert.equal((xml.match(/<url>/g) || []).length, archiveSources.length);
+});
+
+test('generateRobots allows the public site and references sitemap', () => {
+  assert.equal(
+    generateRobots(),
+    'User-agent: *\nAllow: /\n\nSitemap: https://carmine.ma/sitemap.xml\n'
+  );
 });
