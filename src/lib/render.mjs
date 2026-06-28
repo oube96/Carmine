@@ -3,11 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { archiveSources } from '../data/archive-sources.mjs';
 import { generateRobots, generateSitemap, routeToOutputFile } from './site-utils.mjs';
-import { articleLayout, legacyLayout, modernLayout, simpleLayout } from '../templates/layouts.mjs';
+import { articleLayout, legacyLayout, legalLayout, modernLayout, simpleLayout } from '../templates/layouts.mjs';
 
 const layouts = {
   article: articleLayout,
-  legal: legacyLayout,
+  legal: legalLayout,
   legacy: legacyLayout,
   modern: modernLayout,
   simple: simpleLayout
@@ -20,7 +20,7 @@ export function renderPage(source, pageContent) {
   return layout(source, pageContent || {});
 }
 
-export function renderSiteToMemory(sources, contentByPath) {
+export function renderSiteToMemory(sources, contentByPath = {}) {
   const files = new Map();
   for (const source of sources) {
     files.set(routeToOutputFile(source.path), renderPage(source, contentByPath[source.path]));

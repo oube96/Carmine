@@ -37,6 +37,13 @@ export function legacyLayout(source, content) {
   );
 }
 
+export function legalLayout(source, content) {
+  return documentShell(
+    source,
+    `${header()}<main class="legal-main"><div class="container"><h1>${escapeHtml(content.title || source.title)}</h1><p class="lede">${escapeHtml(source.description || '')}</p></div>${contentSections(content)}</main>${footer()}`
+  );
+}
+
 export function articleLayout(source, content) {
   return documentShell(
     source,

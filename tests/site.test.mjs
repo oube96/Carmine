@@ -184,3 +184,41 @@ test('renderSiteToMemory creates every page plus sitemap and robots', () => {
   assert.ok(files.get('robots.txt'));
   assert.equal([...files.keys()].filter((file) => file.endsWith('index.html') || file.endsWith('.html')).length, archiveSources.length);
 });
+
+test('renderPage dispatches legal sources to an explicit legal layout', async () => {
+  const layouts = await import('../src/templates/layouts.mjs');
+  assert.equal(typeof layouts.legalLayout, 'function');
+
+  const source = archiveSources.find((item) => item.template === 'legal');
+  const html = renderPage(source, {
+    title: source.title,
+    headings: ['Conditions'],
+    paragraphs: [source.description],
+    images: []
+  });
+
+  assert.match(html, /class="legal-main"/);
+  assert.doesNotMatch(html, /class="legacy-main"/);
+});
+
+test('renderPage escapes archive-derived document content', () => {
+  const source = {
+    path: '/escape-check',
+    template: 'modern',
+    title: 'Unsafe <script>alert("title")</script> & "Title"',
+    description: 'Description <script>alert("description")</script> & "quoted"'
+  };
+  const html = renderPage(source, {
+    title: 'Body <script>alert("body")</script> & "Title"',
+    headings: ['Heading <script>alert("heading")</script> & "quoted"'],
+    paragraphs: ['Paragraph <script>alert("paragraph")</script> & "quoted"'],
+    images: []
+  });
+
+  assert.doesNotMatch(html, /<script>alert\("(?:title|description|body|heading|paragraph)"\)<\/script>/);
+  assert.match(html, /<title>Unsafe &lt;script&gt;alert\(&quot;title&quot;\)&lt;\/script&gt; &amp; &quot;Title&quot;<\/title>/);
+  assert.match(html, /<meta name="description" content="Description &lt;script&gt;alert\(&quot;description&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;">/);
+  assert.match(html, /Body &lt;script&gt;alert\(&quot;body&quot;\)&lt;\/script&gt; &amp; &quot;Title&quot;/);
+  assert.match(html, /Heading &lt;script&gt;alert\(&quot;heading&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;/);
+  assert.match(html, /Paragraph &lt;script&gt;alert\(&quot;paragraph&quot;\)&lt;\/script&gt; &amp; &quot;quoted&quot;/);
+});
