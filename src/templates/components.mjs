@@ -29,7 +29,10 @@ export function fullHero() {
 
 export function contentSections(content) {
   const headingHtml = (content.headings || []).slice(0, 10).map((heading) => `<li>${escapeHtml(heading)}</li>`).join('');
-  const paragraphs = (content.paragraphs || []).slice(0, 8).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
+  const sourceParagraphs = (content.paragraphs || []).length > 0
+    ? content.paragraphs
+    : [content.text || ''].filter((text) => text.trim().length > 0);
+  const paragraphs = sourceParagraphs.slice(0, 8).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('');
   if (!headingHtml && !paragraphs) return '';
   return `<section class="content-band"><div class="container"><ul class="heading-list">${headingHtml}</ul><div class="copy">${paragraphs}</div></div></section>`;
 }

@@ -171,6 +171,17 @@ test('renderPage creates homepage with full archived hero image', () => {
   assert.match(html, /Voitures en libre-service/);
 });
 
+test('renderPage preserves text-only archive content for sparse legacy routes', () => {
+  const cars = archiveSources.find((item) => item.path === '/cars');
+  const stations = archiveSources.find((item) => item.path === '/stations');
+
+  const carsHtml = renderPage(cars, archiveContent['/cars']);
+  const stationsHtml = renderPage(stations, archiveContent['/stations']);
+
+  assert.match(carsHtml, /Page coming soon/);
+  assert.match(stationsHtml, /Enter/);
+});
+
 test('renderPage marks hero and non-hero headers for contrast-safe styling', () => {
   const homepage = archiveSources.find((item) => item.path === '/');
   const legalPage = archiveSources.find((item) => item.path === '/condition_generales.html');
