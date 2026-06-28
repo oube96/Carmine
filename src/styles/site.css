@@ -207,9 +207,12 @@ a { color: inherit; }
   display: grid;
   gap: 6px;
   font-weight: 700;
+  min-width: 0;
 }
 
 .form-grid input {
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line);
   padding: 10px 12px;

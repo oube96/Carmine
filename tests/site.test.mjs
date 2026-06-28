@@ -260,6 +260,13 @@ test('site stylesheet contains old Carmine palette and full hero rules', async (
   assert.match(css, /\.site-header--solid/);
 });
 
+test('site stylesheet keeps local form controls inside narrow grid columns', async () => {
+  const css = await readFile(new URL('../src/styles/site.css', import.meta.url), 'utf8');
+  assert.match(css, /\.form-grid label\s*{[\s\S]*?min-width:\s*0;/);
+  assert.match(css, /\.form-grid input\s*{[\s\S]*?width:\s*100%;/);
+  assert.match(css, /\.form-grid input\s*{[\s\S]*?min-width:\s*0;/);
+});
+
 test('payment and registration pages render local-only form panels', () => {
   const paths = ['/recharge', '/paiement-cashplus', '/paiement-php', '/inscription', '/entreprise'];
   for (const path of paths) {
