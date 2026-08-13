@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { archiveAssets, archiveSources } from '../src/data/archive-sources.mjs';
+import { editorialContent, editorialPosts } from '../src/data/editorial-content.mjs';
+import { editorialSources, siteSources } from '../src/data/site-sources.mjs';
 import { extractArchiveContent, stripTags, waybackIdUrl } from '../src/lib/archive-extract.mjs';
 import { buildSite, renderPage, renderSiteToMemory } from '../src/lib/render.mjs';
 import {
@@ -13,6 +15,7 @@ import {
   routeToOutputFile
 } from '../src/lib/site-utils.mjs';
 import { verifyBuiltSite } from '../scripts/verify.mjs';
+import worker from '../src/worker.mjs';
 
 const expectedRoutes = [
   '/', '/tarifs', '/faq', '/contact', '/offres', '/recharge',
@@ -72,6 +75,17 @@ test('generated archive content covers routes and excludes Wayback interstitials
     assert.ok(content, `${route} has generated content`);
     assert.doesNotMatch(`${content.title} ${content.text}`, interstitialPattern, `${route} is real content`);
     assert.ok(content.text.length > 51, `${route} has nontrivial text`);
+  }
+});
+
+test('editorial source inventory adds a blog and five useful guides without duplicate routes', () => {
+  assert.equal(editorialPosts.length, 5);
+  assert.equal(editorialSources.length, 6);
+  assert.ok(editorialSources.some((source) => source.path === '/blog' && source.template === 'blog'));
+  assert.equal(new Set(siteSources.map((source) => source.path)).size, siteSources.length);
+  for (const post of editorialPosts) {
+    assert.ok(post.sections.length >= 5, `${post.path} has substantial sections`);
+    assert.ok(post.excerpt.length > 80, `${post.path} has a homepage-ready excerpt`);
   }
 });
 
@@ -169,6 +183,48 @@ test('renderPage creates homepage with full archived hero image', () => {
   assert.match(html, /class="hero hero--full"/);
   assert.match(html, /\/assets\/hero-home\.jpeg/);
   assert.match(html, /Voitures en libre-service/);
+  assert.match(html, /Nos derniers guides/);
+  assert.match(html, /Visiter Tanger en 3 jours/);
+});
+
+test('static worker resolves clean routes through their directory index', async () => {
+  const requestedPaths = [];
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        const pathname = new URL(request.url).pathname;
+        requestedPaths.push(pathname);
+        return new Response(pathname === '/blog/index.html' ? '<h1>Blog</h1>' : 'Not found', {
+          status: pathname === '/blog/index.html' ? 200 : 404
+        });
+      }
+    }
+  };
+
+  const response = await worker.fetch(new Request('https://carmine.ma/blog'), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual(requestedPaths, ['/blog', '/blog/index.html']);
+});
+
+test('blog index renders article excerpts and internal guide links', () => {
+  const source = editorialSources.find((item) => item.path === '/blog');
+  const html = renderPage(source, editorialContent['/blog']);
+
+  assert.match(html, /Guides mobilité et escapades au Maroc/);
+  for (const post of editorialPosts) {
+    assert.match(html, new RegExp(post.path.replaceAll('/', '\\/')));
+    assert.match(html, new RegExp(post.shortTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+});
+
+test('Tanger guide contains one contextual, qualified Nassoh Car homepage link', () => {
+  const source = editorialSources.find((item) => item.path === '/blog/visiter-tanger-en-3-jours');
+  const html = renderPage(source, editorialContent[source.path]);
+
+  assert.equal((html.match(/href="https:\/\/nassohcar\.com\/"/g) || []).length, 1);
+  assert.match(html, /href="https:\/\/nassohcar\.com\/" rel="nofollow external">location voiture tanger<\/a>/);
+  assert.match(html, /application\/ld\+json/);
+  assert.match(html, /class="article-toc"/);
 });
 
 test('renderPage preserves text-only archive content for sparse legacy routes', () => {
@@ -316,10 +372,15 @@ test('buildSite writes stylesheet asset and homepage reference', async () => {
   try {
     await buildSite(projectOutDir);
     const css = await stat(join(outputRoot, 'assets/site.css'));
+    const socialImage = await stat(join(outputRoot, 'og.png'));
+    const worker = await stat(join(outputRoot, 'server/index.js'));
     const homepage = await readFile(join(outputRoot, 'index.html'), 'utf8');
 
     assert.ok(css.isFile());
+    assert.ok(socialImage.isFile());
+    assert.ok(worker.isFile());
     assert.match(homepage, /\/assets\/site\.css/);
+    assert.match(homepage, /property="og:image" content="https:\/\/carmine\.ma\/og\.png"/);
   } finally {
     await rm(outputRoot, { force: true, recursive: true });
   }
