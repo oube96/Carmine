@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { archiveSources } from '../src/data/archive-sources.mjs';
+import { siteSources } from '../src/data/site-sources.mjs';
 import { canonicalUrl, routeToOutputFile } from '../src/lib/site-utils.mjs';
 
 async function exists(path) {
@@ -26,7 +26,7 @@ export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError:
   const { throwOnError = true } = options ?? {};
   const errors = [];
 
-  for (const source of archiveSources) {
+  for (const source of siteSources) {
     const file = join(outDir, routeToOutputFile(source.path));
     if (!(await exists(file))) errors.push(`Missing route file: ${source.path} -> ${file}`);
   }
@@ -37,7 +37,7 @@ export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError:
   const sitemapLocations = new Set(
     [...sitemap.matchAll(/<loc>(.*?)<\/loc>/gs)].map((match) => decodeXmlEntities(match[1]))
   );
-  for (const source of archiveSources) {
+  for (const source of siteSources) {
     if (!sitemapLocations.has(canonicalUrl(source.path))) {
       errors.push(`Missing sitemap route: ${source.path}`);
     }
@@ -57,6 +57,7 @@ export async function verifyBuiltSite(outDir = 'dist', options = { throwOnError:
     errors.push('Missing local hero image asset');
   }
   if (!(await exists(join(outDir, 'assets', 'site.css')))) errors.push('Missing stylesheet asset');
+  if (!(await exists(join(outDir, 'og.png')))) errors.push('Missing social sharing image');
 
   const result = { ok: errors.length === 0, errors };
   if (!result.ok && throwOnError) throw new Error(errors.join('\n'));
